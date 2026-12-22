@@ -1,1 +1,26 @@
-gkg
+name: extract
+on:
+  push:
+    paths: ['*.zip']
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Ekstrak zip
+        run: |
+          Z="$(ls -1t *.zip | head -1)"
+          rm -rf /tmp/x && mkdir /tmp/x && unzip -q "$Z" -d /tmp/x
+          SRC=/tmp/x
+          if [ "$(ls -A /tmp/x | wc -l)" = "1" ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then SRC="/tmp/x/$(ls -A /tmp/x)"; fi
+          rsync -a --exclude='.github/workflows/***' "$SRC"/ ./
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git reset -q HEAD -- .github/workflows/
+          git commit -m "ekstrak $Z" || exit 0
+          git push
