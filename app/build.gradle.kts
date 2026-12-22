@@ -11,8 +11,8 @@ android {
         applicationId = "com.dbx.poc"
         minSdk = 26
         targetSdk = 33
-        versionCode = 19
-        versionName = "0.19-tampilan"
+        versionCode = 20
+        versionName = "0.20-fixclose"
     }
 
     compileOptions {
