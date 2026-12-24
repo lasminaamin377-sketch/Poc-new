@@ -1122,7 +1122,7 @@ class MainActivity : Activity() {
         Shizuku.addRequestPermissionResultListener(permListener)
         Shizuku.addBinderReceivedListenerSticky(receivedListener)
         Shizuku.addBinderDeadListener(deadListener)
-        tampilLampu(false, IntArray(9))
+        tampilLampu(false, IntArray(11))
         tampilA11y()
     }
 
