@@ -5,6 +5,12 @@
 package com.dbx.poc
 
 import kotlin.math.log10
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tanh
 
 internal const val SR = 48000
 internal const val FRAMES = 240 // 5 ms per putaran (dulu 10 ms) supaya tunda lebih pendek
@@ -109,12 +115,6 @@ fun ledGlowPeak(db: Float): Float = ((db + 60f) / 50f).coerceIn(0f, 1f)
 fun peakToDb(p: Int): Float = if (p <= 0) -100f else 20f * log10(p / 32768f)
 
 
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.math.tanh
 
 val EQ16_FREQS = floatArrayOf(25f, 40f, 63f, 100f, 160f, 250f, 400f, 630f, 1000f, 1600f, 2500f, 4000f, 6300f, 10000f, 16000f, 20000f)
 val EQ16_LABELS = arrayOf("25", "40", "63", "100", "160", "250", "400", "630", "1k", "1.6k", "2.5k", "4k", "6.3k", "10k", "16k", "20k")
