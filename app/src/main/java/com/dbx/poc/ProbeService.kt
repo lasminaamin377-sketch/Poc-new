@@ -344,6 +344,8 @@ class ProbeService(private val ctx: Context?) : Binder() {
     @Volatile private var volMon = 0.5f
     @Volatile private var volReturn = 1.0f
     private val pushBuf = ShortArray(FRAMES)
+    private val dsp1 = Input1Dsp()
+    private val dsp2 = Input2Dsp()
 
     @Volatile private var playing = false
     @Volatile private var volInt = 1.0f
@@ -396,6 +398,13 @@ class ProbeService(private val ctx: Context?) : Binder() {
     private val cReturnEmpty = AtomicInteger()
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        if (code == 10) {
+            val e1 = FloatArray(16) { data.readFloat() }; val e2 = FloatArray(16) { data.readFloat() }
+            dsp1.eqL.updateAll(e1); dsp1.eqR.updateAll(e1); dsp2.eq.updateAll(e2)
+            dsp1.loud = data.readInt().coerceIn(0, 100) / 100f; dsp1.clar = data.readInt().coerceIn(0, 100) / 100f; dsp1.wide = data.readInt().coerceIn(0, 100) / 100f
+            dsp2.preset = data.readInt().coerceIn(0, 3); dsp2.revMix = data.readInt().coerceIn(0, 100) / 100f; dsp2.revDecay = data.readInt().coerceIn(0, 100) / 100f
+            reply?.writeNoException(); reply?.writeString("ok"); return true
+        }
         if (code == 9) {
             pinkOn = data.readInt() != 0
             reply?.writeNoException()
@@ -1554,18 +1563,15 @@ class ProbeService(private val ctx: Context?) : Binder() {
                     val aa = abuf[2 * i] * ga; val ab = abuf[2 * i + 1] * ga
                     pa = max(pa, max(abs(abuf[2 * i].toFloat()), abs(abuf[2 * i + 1].toFloat())))
                     pag = max(pag, max(abs(aa), abs(ab)))
-                    val a = ibuf[2 * i].toFloat()
-                    val b = ibuf[2 * i + 1].toFloat()
-                    val m = mbuf[i].toFloat()
-                    val ia = a * gi
-                    val ib = b * gi
-                    val mm = m * gm
-                    p1 = max(p1, max(abs(a), abs(b)))
+                    val f1 = FloatArray(2); val f2 = FloatArray(2)
+                    dsp1.processStereo(ibuf[2 * i].toFloat() / 32768f, ibuf[2 * i + 1].toFloat() / 32768f, f1)
+                    dsp2.processMonoToStereo(mbuf[i].toFloat() / 32768f, f2)
+                    val ia = f1[0] * 32768f * gi; val ib = f1[1] * 32768f * gi
+                    val mmL = f2[0] * 32768f * gm; val mmR = f2[1] * 32768f * gm
+                    p1 = max(p1, max(abs(ibuf[2 * i].toFloat()), abs(ibuf[2 * i + 1].toFloat())))
                     p1g = max(p1g, max(abs(ia), abs(ib)))
-                    p2 = max(p2, abs(m))
-                    p2g = max(p2g, abs(mm))
-                    var l = ia + aa + mm
-                    var r = ib + ab + mm
+                    p2 = max(p2, abs(mbuf[i].toFloat())); p2g = max(p2g, max(abs(mmL), abs(mmR)))
+                    var l = ia + aa + mmL; var r = ib + ab + mmR
                     if (on) {
                         val pk = max(abs(l), abs(r))
                         val need = if (pk > CEIL) CEIL / pk else 1f

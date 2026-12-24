@@ -56,6 +56,14 @@ class MainActivity : Activity() {
     private lateinit var spMic: Spinner
     private lateinit var spApp: Spinner
     private lateinit var sbInt: SeekBar
+    private val eq1Vals = FloatArray(16)
+    private val eq2Vals = FloatArray(16)
+    private lateinit var sbLoud: SeekBar; private lateinit var tvLoud: TextView
+    private lateinit var sbClar: SeekBar; private lateinit var tvClar: TextView
+    private lateinit var sbWide: SeekBar; private lateinit var tvWide: TextView
+    private lateinit var spVerb: Spinner
+    private lateinit var sbRevMix: SeekBar; private lateinit var tvRevMix: TextView
+    private lateinit var sbRevDec: SeekBar; private lateinit var tvRevDec: TextView
     private lateinit var sbAdv: SeekBar
     private lateinit var tvAdv: TextView
     private lateinit var cbAdv: Switch
@@ -105,7 +113,7 @@ class MainActivity : Activity() {
             .putInt("cap", spCap.selectedItemPosition)
             .putInt("msrc", spMicSrc.selectedItemPosition)
             .putInt("vmon", sbMon.progress)
-            .putInt("vret", sbRet.progress)
+            .putInt("vret", sbRet.progress).putInt("loud", sbLoud.progress).putInt("clar", sbClar.progress).putInt("wide", sbWide.progress).putInt("vpreset", spVerb.selectedItemPosition).putInt("vmix", sbRevMix.progress).putInt("vdec", sbRevDec.progress).putString("eq1", eq1Vals.joinToString(",")).putString("eq2", eq2Vals.joinToString(","))
             .putString("bc", appOpsi.getOrNull(spApp.selectedItemPosition)?.second)
         val monSel = monOpsi.getOrNull(spMon.selectedItemPosition)
         if (monSel != null) {
@@ -731,6 +739,35 @@ class MainActivity : Activity() {
         pasangVolume(sbMic, tvMic, "Volume mic", prefs.getInt("vm", 100))
         pasangVolume(sbMon, tvMon, "Volume monitor", prefs.getInt("vmon", 50))
         pasangVolume(sbRet, tvRet, "Volume balik siaran", prefs.getInt("vret", 100))
+        fun buatKotakEq(ch: Int, arr: FloatArray): LinearLayout {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(10)); background = bulat(0xFF1E293B.toInt(), 12, cGaris) }
+            val hdr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            hdr.addView(TextView(this).apply { text = "EQUALIZER 16-PITA (INPUT $ch)"; textSize = 12f; setTypeface(typeface, Typeface.BOLD); setTextColor(cAksen) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val btnF = aksiTeks("FLAT") {}; hdr.addView(btnF); box.addView(hdr)
+            val hsv = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val sbs = arrayOfNulls<SeekBar>(16); val tvs = arrayOfNulls<TextView>(16); val sv = prefs.getString("eq$ch", null)?.split(",")
+            for (i in 0 until 16) {
+                val idb = sv?.getOrNull(i)?.toFloatOrNull()?.coerceIn(-12f, 12f) ?: 0f; arr[i] = idb
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), dp(4), dp(4), dp(2)) }
+                val tvV = kecil(if (idb == 0f) "0" else String.format(Locale.US, "%+.1f", idb)).apply { textSize = 10f }
+                val sb = SeekBar(this).apply { max = 48; progress = ((idb + 12f) * 2f).toInt().coerceIn(0, 48); gayaSeek(this)
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(s: SeekBar?, pr: Int, u: Boolean) { val db = (pr - 24) / 2f; arr[i] = db; tvV.text = if (db == 0f) "0" else String.format(Locale.US, "%+.1f", db); kirimDspLive() }
+                        override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) { simpanPrefs() }
+                    })
+                }
+                sbs[i] = sb; tvs[i] = tvV; col.addView(tvV); col.addView(sb, LinearLayout.LayoutParams(dp(84), dp(32))); col.addView(kecil(EQ16_LABELS[i]).apply { textSize = 10f; setTypeface(typeface, Typeface.BOLD) }); row.addView(col)
+            }
+            btnF.setOnClickListener { for (i in 0 until 16) { arr[i] = 0f; sbs[i]?.progress = 24; tvs[i]?.text = "0" }; kirimDspLive(); simpanPrefs() }
+            hsv.addView(row); box.tambah(hsv, 4); return box
+        }
+        fun pasangFx(sb: SeekBar, tvL: TextView, nm: String, aw: Int) { sb.max = 100; sb.progress = aw; tvL.text = "$nm: $aw%"; sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, pr: Int, u: Boolean) { tvL.text = "$nm: $pr%"; kirimDspLive() }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) { simpanPrefs() } }) }
+        sbLoud = SeekBar(this); tvLoud = TextView(this); sbClar = SeekBar(this); tvClar = TextView(this); sbWide = SeekBar(this); tvWide = TextView(this)
+        pasangFx(sbLoud, tvLoud, "LOUDNESS", prefs.getInt("loud", 0)); pasangFx(sbClar, tvClar, "CLARITY", prefs.getInt("clar", 0)); pasangFx(sbWide, tvWide, "STEREO WIDENER", prefs.getInt("wide", 0))
+        spVerb = pilihan(listOf("01 · LARGE HALL (2.6s)", "02 · VOCAL PLATE (1.8s)", "03 · WARM ROOM (1.1s)", "04 · STEREO CHORUS + VERB"), prefs.getInt("vpreset", 1))
+        sbRevMix = SeekBar(this); tvRevMix = TextView(this); sbRevDec = SeekBar(this); tvRevDec = TextView(this)
+        pasangFx(sbRevMix, tvRevMix, "MIDIVERB MIX (DRY/WET)", prefs.getInt("vmix", 25)); pasangFx(sbRevDec, tvRevDec, "MIDIVERB DECAY", prefs.getInt("vdec", 55))
 
 
         tvTunda = TextView(this).apply {
@@ -836,6 +873,10 @@ class MainActivity : Activity() {
             )
         )
         k1.tambah(baris(Pair(0, "masuk"), Pair(1, "setelah volume")), 10)
+        k1.tambah(buatKotakEq(1, eq1Vals), 8)
+        val fx1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(10)); background = bulat(0xFF1E293B.toInt(), 12, cGaris) }
+        fx1.addView(TextView(this).apply { text = "PROSESOR AUDIO INPUT 1"; textSize = 12f; setTypeface(typeface, Typeface.BOLD); setTextColor(cAksen) })
+        fx1.tambah(volumeBaris(tvLoud, sbLoud), 6); fx1.tambah(volumeBaris(tvClar, sbClar), 4); fx1.tambah(volumeBaris(tvWide, sbWide), 4); k1.tambah(fx1, 8)
         k1.tambah(volumeBaris(tvInt, sbInt), 4)
         isi.tambah(k1, 10)
 
@@ -876,6 +917,10 @@ class MainActivity : Activity() {
         )
         k2.tambah(kotak(spMic), 8)
         k2.tambah(baris(Pair(2, "masuk"), Pair(3, "setelah volume")), 10)
+        k2.tambah(buatKotakEq(2, eq2Vals), 8)
+        val fx2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(10)); background = bulat(0xFF1E293B.toInt(), 12, cGaris) }
+        fx2.addView(TextView(this).apply { text = "REVERB ALESIS MIDIVERB 4 (INPUT 2)"; textSize = 12f; setTypeface(typeface, Typeface.BOLD); setTextColor(cAksen) })
+        fx2.tambah(kotak(spVerb), 6); fx2.tambah(volumeBaris(tvRevMix, sbRevMix), 6); fx2.tambah(volumeBaris(tvRevDec, sbRevDec), 4); k2.tambah(fx2, 8)
         k2.tambah(volumeBaris(tvMic, sbMic), 4)
         val a11yRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1066,7 +1111,7 @@ class MainActivity : Activity() {
         root.addView(atas, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
-        listOf(spCap, spMicSrc, spMic, spApp, spMon, spAdvMode).forEach { pasangAutoSimpanSpinner(it) }
+        spVerb.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener { override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) { kirimDspLive(); simpanPrefs() }; override fun onNothingSelected(p: android.widget.AdapterView<*>?) {} }; listOf(spCap, spMicSrc, spMic, spApp, spMon, spAdvMode).forEach { pasangAutoSimpanSpinner(it) }
         for (i in 0 until 7) {
             val f = prefs.getBoolean("fold_$i", false)
             val ind = prefs.getBoolean("ind_$i", true)
@@ -1077,7 +1122,7 @@ class MainActivity : Activity() {
         Shizuku.addRequestPermissionResultListener(permListener)
         Shizuku.addBinderReceivedListenerSticky(receivedListener)
         Shizuku.addBinderDeadListener(deadListener)
-        tampilLampu(false, IntArray(11))
+        tampilLampu(false, IntArray(9))
         tampilA11y()
     }
 
@@ -1478,6 +1523,7 @@ class MainActivity : Activity() {
     }
 
     /** Ubah volume / limiter saat mix berjalan (tanpa menimpa teks status). */
+    private fun kirimDspLive() { val b = remote ?: return; pollExec.execute { val d = Parcel.obtain(); val r = Parcel.obtain(); try { for (v in eq1Vals) d.writeFloat(v); for (v in eq2Vals) d.writeFloat(v); d.writeInt(sbLoud.progress); d.writeInt(sbClar.progress); d.writeInt(sbWide.progress); d.writeInt(spVerb.selectedItemPosition); d.writeInt(sbRevMix.progress); d.writeInt(sbRevDec.progress); b.transact(10, d, r, 0) } catch (_: Throwable) {} finally { d.recycle(); r.recycle() } } }
     private fun kirimLive() {
         val b = remote ?: return
         val vi = sbInt.progress
@@ -1542,7 +1588,7 @@ class MainActivity : Activity() {
                 r.readException()
                 val hasil = r.readString() ?: "(kosong)"
                 say(hasil)
-                if (code == 2 && pinkReq && hasil.contains("MASTER stereo berjalan")) { panggil(9) }
+                if (code == 2 && hasil.contains("MASTER stereo berjalan")) { kirimDspLive(); if (pinkReq) panggil(9) }
                 if (code == 2 && c[5] != 0 && c[8] == 0 && hasil.contains("MASTER stereo berjalan")) {
                     MicService.target = b
                     MicService.info = ""
